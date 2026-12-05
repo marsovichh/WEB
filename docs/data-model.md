@@ -1,80 +1,98 @@
+
 # Модель данных
 
-## Словарь проекта
+## 1. Основные сущности
 
-| Термин курса | Термин моей темы |
-|---|---|
-| Ticket | ServiceRequest (заявка на обслуживание) |
-| Site   | ServiceZone (участок обслуживания) |
-| User   | User (диспетчер / инженер) |
+### ServiceRequest — заявка на обслуживание
 
-## Сущности
-
-### Atm (банкомат) — главный объект
-
-| Поле | Тип | Ключ | Описание |
+| Поле | Тип данных | Ключ | Описание |
 |---|---|---|---|
-| id | int | PK | машинный идентификатор |
-| number | string | | человеческий номер (ATM-2026-001) |
-| model | string | | модель устройства |
-| address | string | | адрес установки |
-| status | enum | | Active / Maintenance / Offline / Decommissioned |
-| zoneId | int | FK → ServiceZone.id | участок обслуживания |
-| createdAt | datetime | | дата регистрации |
+| id | INT | PK | Идентификатор заявки |
+| number | VARCHAR(50) | UNIQUE | Номер заявки |
+| title | VARCHAR(80) | | Тема заявки |
+| description | TEXT | | Описание |
+| status | VARCHAR(20) | | Статус |
+| type_id | SMALLINT | FK | Тип заявки |
+| due_date | TIMESTAMPTZ | | Плановый срок |
+| atm_id | INT | FK | Банкомат |
+| created_by_user_id | INT | FK | Создатель |
+| assignee_user_id | INT | FK | Исполнитель |
+| created_at | TIMESTAMP | | Дата создания |
 
-### ServiceRequest (заявка на обслуживание)
+### RequestType — справочник типов заявок
 
-| Поле | Тип | Ключ | Описание |
+| Поле | Тип данных | Ключ | Описание |
 |---|---|---|---|
-| id | int | PK | машинный идентификатор |
-| number | string | | человеческий номер (SR-2026-001) |
-| title | string | | краткое описание работы |
-| description | text | | подробности |
-| status | enum | | New / InProgress / Closed / Cancelled |
-| type | enum | | Scheduled / Repair / CashCollection |
-| dueDate | datetime | | плановый срок выполнения |
-| atmId | int | FK → Atm.id | какой банкомат |
-| createdByUserId | int | FK → User.id | кто создал |
-| assigneeUserId | int, nullable | FK → User.id | инженер (может отсутствовать) |
+| id | SMALLINT | PK | Идентификатор типа |
+| code | VARCHAR(30) | UNIQUE | Системный код |
+| name | VARCHAR(100) | | Название |
 
-### ServiceZone (участок обслуживания) — справочник
+Справочник содержит:
 
-| Поле | Тип | Ключ |
+1. Scheduled — Плановое ТО.
+2. Repair — Ремонт.
+3. CashCollection — Инкассация.
+
+### Atm — банкомат
+
+| Поле | Тип данных | Ключ |
 |---|---|---|
-| id | int | PK |
-| name | string | |
+| id | INT | PK |
+| number | VARCHAR(50) | UNIQUE |
+| model | VARCHAR(100) | |
+| address | TEXT | |
+| zone_id | INT | FK |
 
-### User (пользователь)
+### ServiceZone — участок обслуживания
 
-| Поле | Тип | Ключ |
+| Поле | Тип данных | Ключ |
 |---|---|---|
-| id | int | PK |
-| login | string | |
-| fullName | string | |
-| role | enum | Dispatcher / Engineer |
+| id | INT | PK |
+| name | VARCHAR(100) | |
+| city | VARCHAR(100) | |
 
-## Связи
+### User — пользователь
 
-- Один ServiceZone — много Atm (1:N).
-- Один Atm — много ServiceRequest (1:N).
-- Один User создаёт много ServiceRequest (1:N).
-- Один User (инженер) может быть назначен на много ServiceRequest (1:N).
-- У новой заявки исполнитель может отсутствовать (assigneeUserId = NULL).
+| Поле | Тип данных | Ключ |
+|---|---|---|
+| id | INT | PK |
+| login | VARCHAR(50) | UNIQUE |
+| full_name | VARCHAR(100) | |
+| role | VARCHAR(20) | |
 
-## Проверка 3НФ
+## 2. Связи сущностей
 
-**Первая нормальная форма (1НФ).** Все атрибуты атомарны: в `Atm` одно поле `address` — одна строка, а не список; в `ServiceRequest` одно `title`, одно `dueDate`. Повторяющихся групп «поле1, поле2, …» в одной колонке нет.
+- ServiceZone 1:N Atm.
+- Atm 1:N ServiceRequest.
+- RequestType 1:N ServiceRequest.
+- User 1:N ServiceRequest (создатель).
+- User 1:N ServiceRequest (исполнитель).
 
-**Вторая нормальная форма (2НФ).** В каждой таблице первичный ключ — суррогатный `id` (одно поле), поэтому частичных зависимостей быть не может: все неключевые атрибуты зависят от полного ключа. `number` — не ключ, а человекочитаемый идентификатор, и он не участвует в определении других полей.
+## 3. Соответствие C# и SQL
 
-**Третья нормальная форма (3НФ).** Устранены транзитивные зависимости — неключевые атрибуты не зависят от других неключевых.
+| C# | API JSON | PostgreSQL |
+|---|---|---|
+| Id | id | id |
+| Number | number | number |
+| Title | title | title |
+| Description | description | description |
+| Status | status | status |
+| Type | type | type_id → request_types.code |
+| DueDate | dueDate | due_date |
+| AtmId | atmId | atm_id |
+| AssigneeUserId | assigneeUserId | assignee_user_id |
+| CreatedAt | createdAt | created_at |
 
-- Название участка (`ServiceZone.name`) хранится **один раз** — в таблице `ServiceZone`. В `Atm` лежит только внешний ключ `zoneId`. При переименовании участка меняется одна строка, а не сотни записей в банкоматах.
-- Адрес и модель банкомата (`Atm.address`, `Atm.model`) хранятся **один раз** — в таблице `Atm`. В `ServiceRequest` лежит только внешний ключ `atmId`. При смене адреса банкомата правится одна строка, а не все его заявки.
-- ФИО и логин пользователя (`User.fullName`, `User.login`) хранятся **один раз** — в таблице `User`. В `ServiceRequest` лежат только внешние ключи `createdByUserId` и `assigneeUserId`. При смене фамилии инженера меняется одна строка, а не все его заявки.
+## 4. Особенности хранения данных
 
-**Итог:** в главном объекте (`ServiceRequest`) нет текстовых названий справочников — только `FK` на `ServiceZone`, `Atm`, `User`. Это и есть выполнение 3НФ для курса.
+Тип заявки хранится в отдельном справочнике RequestType. В основной таблице ServiceRequest используется внешний ключ type_id.
 
-## ER-диаграмма
-<img width="1807" height="870" alt="ChatGPT Image 26 сент  2026 г , 12_24_13" src="https://github.com/user-attachments/assets/e1900c33-57e8-4e21-942c-867323c422d2" />
+Плановый срок выполнения хранится в поле due_date типа TIMESTAMPTZ. Поле допускает NULL, поскольку срок может быть не установлен.
 
+Справочные данные вынесены в отдельные таблицы, что уменьшает дублирование и обеспечивает ссылочную целостность.
+
+## 5. Итог
+
+Структура базы данных предусматривает хранение заявок на обслуживание, типов заявок, пользователей, банкоматов и участков обслуживания.
+
+Связи между сущностями реализованы посредством первичных и внешних ключей. Поля type_id и due_date обеспечивают согласование SQL-схемы с моделью приложения и API-контрактом.

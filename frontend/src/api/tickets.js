@@ -1,52 +1,93 @@
+
 import { mockGetTickets, mockCreateTicket } from './mockTickets.js'
 
-// ПЕРЕКЛЮЧАТЕЛЬ: true = Mock (без сервера), false = реальный fetch
-const USE_MOCK = true
+// По умолчанию используется реальный backend.
+// Для включения mock-режима укажи VITE_USE_MOCK=true в .env.local.
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
-// Учебный флаг для имитации 500 ошибки (для сдачи отчета)
+// Учебный флаг для имитации ошибки 500 в mock-режиме.
 export const TEST_FORCE_500 = false
 
-const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+// Адрес backend
+const baseUrl = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+).replace(/\/$/, '')
 
+// Получение сообщения об ошибке от сервера
+async function readError(response) {
+  let message = `HTTP ${response.status}`
+
+  try {
+    const data = await response.json()
+
+    message =
+      data.message ||
+      data.title ||
+      data.error ||
+      (
+        data.errors
+          ? Object.values(data.errors).flat().join('; ')
+          : ''
+      ) ||
+      message
+  } catch {
+    // Ответ может быть пустым или не содержать JSON.
+  }
+
+  return new Error(message)
+}
+
+// Получение списка заявок
 export async function getTickets() {
   if (USE_MOCK) {
-    const res = await mockGetTickets(TEST_FORCE_500)
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.data.message}`)
-    return res.data
+    const result = await mockGetTickets(TEST_FORCE_500)
+
+    if (!result.ok) {
+      throw new Error(
+        `HTTP ${result.status}: ${result.data.message}`
+      )
+    }
+
+    return result.data
   }
 
-  // Реальная ветка (когда появится бэкенд)
-  const response = await fetch(`${baseUrl}/api/service-requests`)
+  const response = await fetch(`${baseUrl}/api/tickets`)
+
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
+    throw await readError(response)
   }
+
   return await response.json()
 }
 
+// Создание новой заявки
 export async function createTicket(body) {
   if (USE_MOCK) {
-    const res = await mockCreateTicket(body, TEST_FORCE_500)
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.data.message}`)
-    return res.data
+    const result = await mockCreateTicket(
+      body,
+      TEST_FORCE_500
+    )
+
+    if (!result.ok) {
+      throw new Error(
+        `HTTP ${result.status}: ${result.data.message}`
+      )
+    }
+
+    return result.data
   }
 
-  // Реальная ветка
-  const response = await fetch(`${baseUrl}/api/service-requests`, {
+  const response = await fetch(`${baseUrl}/api/tickets`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json'
+    },
     body: JSON.stringify(body)
   })
-  
+
   if (!response.ok) {
-    // Считываем ошибку от сервера, если есть
-    let errorMsg = `HTTP ${response.status}`
-    try {
-      const errData = await response.json()
-      if (errData.message) errorMsg = errData.message
-    } catch (e) { /* ignore */ }
-    
-    throw new Error(errorMsg)
+    throw await readError(response)
   }
-  
+
   return await response.json()
 }

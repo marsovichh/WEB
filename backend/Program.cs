@@ -1,64 +1,136 @@
+
 using backend.Services;
-using Microsoft.AspNetCore.Diagnostics;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Подключение контроллеров
+const string FrontendCorsPolicy = "Frontend";
+
+// Контроллеры
 builder.Services.AddControllers();
 
-// 2. Подключение Swagger (OpenAPI)
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 3. Регистрация нашего сервиса в DI (Dependency Injection)
-// Теперь контроллеры смогут запрашивать IAppInfoService, не создавая его через new
+// CORS для Vue
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(FrontendCorsPolicy, policy =>
+    {
+        policy
+            .WithOrigins(
+                "http://localhost:5173",
+                "http://127.0.0.1:5173"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
+// Подключение PostgreSQL
+var connectionString =
+    builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "Не найдена строка подключения DefaultConnection"
+    );
+
+builder.Services.AddSingleton<NpgsqlDataSource>(
+    _ => NpgsqlDataSource.Create(connectionString)
+);
+
+// Регистрация сервисов
 builder.Services.AddSingleton<IAppInfoService, AppInfoService>();
 
-// Регистрируем наш сервис как Singleton (один на всё приложение)
-// Это нужно, чтобы память не сбрасывалась при каждом запросе
-builder.Services.AddSingleton<TicketService>();
+// TicketService теперь работает с PostgreSQL
+builder.Services.AddScoped<TicketService>();
 
 var app = builder.Build();
 
+// Обработка исключений
 app.UseExceptionHandler(errorApp =>
 {
     errorApp.Run(async context =>
     {
-        var exceptionHandlerPathFeature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>();
-        var exception = exceptionHandlerPathFeature?.Error;
+        var exception = context.Features
+            .Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>()
+            ?.Error;
 
         if (exception != null)
         {
-            // 1. Логируем понятную строку в консоль сервера
-            Console.WriteLine($"!!! ОШИБКА СЕРВЕРА: {exception.Message} | Тип: {exception.GetType().Name}");
-
-            // 2. Возвращаем клиенту безопасный ответ без стектрейса
-            context.Response.StatusCode = 500;
-            context.Response.ContentType = "application/json";
-            await context.Response.WriteAsJsonAsync(new { 
-                error = "Внутренняя ошибка сервера", 
-                message = "Попробуйте позже" 
-            });
+            app.Logger.LogError(
+                exception,
+                "Ошибка сервера"
+            );
         }
+
+        context.Response.StatusCode = 500;
+        context.Response.ContentType = "application/json";
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "Внутренняя ошибка сервера",
+            message = "Попробуйте позже"
+        });
     });
 });
 
-// 4. Включаем Swagger только в режиме разработки (Development)
+// Swagger
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// 5. Маршрутизация контроллеров
+// CORS
+app.UseCors(FrontendCorsPolicy);
+
+// Маршруты
 app.MapControllers();
 
-// 6. Служебные эндпоинты (Minimal API)
-// Проверка живости процесса (liveness)
-app.MapGet("/health", () => Results.Ok(new { status = "ok", timestamp = DateTime.UtcNow }));
+// Проверка Backend
+app.MapGet("/health", () =>
+{
+    return Results.Ok(new
+    {
+        status = "ok",
+        timestamp = DateTime.UtcNow
+    });
+});
 
-// Информация о приложении (используем внедренный сервис)
-app.MapGet("/info", (IAppInfoService infoService) => 
+// Проверка подключения PostgreSQL
+app.MapGet(
+    "/health/database",
+    async (NpgsqlDataSource dataSource) =>
+    {
+        try
+        {
+            await using var connection =
+                await dataSource.OpenConnectionAsync();
+
+            await using var command =
+                new NpgsqlCommand("SELECT 1", connection);
+
+            await command.ExecuteScalarAsync();
+
+            return Results.Ok(new
+            {
+                status = "ok",
+                database = "connected"
+            });
+        }
+        catch
+        {
+            return Results.Problem(
+                statusCode: 503,
+                title: "PostgreSQL недоступен"
+            );
+        }
+    }
+);
+
+// Информация о приложении
+app.MapGet("/info", (IAppInfoService infoService) =>
 {
     return Results.Ok(new
     {

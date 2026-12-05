@@ -1,0 +1,14 @@
+# Отчет по ЛР9. PostgreSQL и SQL
+
+## Что сделано
+1. Создана учебная база данных `course_atm`.
+2. Написаны три SQL-скрипта:
+   - `schema.sql` (таблицы `service_zones`, `users`, `atms`, `service_requests` с PK, FK, CHECK и индексами).
+   - `seed.sql` (тестовые данные с 4 статусами).
+   - `queries.sql` (фильтр, JOIN, GROUP BY).
+3. Проверено ограничение `CHECK` на статусы (вставка статуса `Done` отклонена базой).
+
+## Скриншоты
+![ERD](ERD.png)
+![6.1-6.3](queries.png)
+![6.4](Check.png)

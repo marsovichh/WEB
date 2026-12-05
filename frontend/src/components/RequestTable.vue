@@ -58,7 +58,7 @@ function typeClass(type) {
         <tr v-for="item in items" :key="item.id">
           <td class="col-num">{{ item.number }}</td>
           <td class="col-id">#{{ item.atmId }}</td>
-          <td class="col-addr">{{ item.atmAddress }}</td>
+          <td class="col-addr">{{ item.atmAddress || "—" }}</td>
           <td class="col-title">{{ item.title }}</td>
           <td>
             <span :class="typeClass(item.type)">
@@ -70,7 +70,7 @@ function typeClass(type) {
               {{ statusLabels[item.status] || item.status }}
             </span>
           </td>
-          <td class="col-date">{{ item.dueDate }}</td>
+          <td class="col-date">{{ item.dueDate || "—" }}</td>
         </tr>
         <tr v-if="items.length === 0">
           <td colspan="7" class="empty">Заявок пока нет</td>

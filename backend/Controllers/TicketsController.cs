@@ -1,3 +1,4 @@
+
 using backend.Dtos;
 using backend.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -10,57 +11,126 @@ public class TicketsController : ControllerBase
 {
     private readonly TicketService _service;
 
-    // Dependency Injection: получаем сервис из контейнера
     public TicketsController(TicketService service)
     {
         _service = service;
     }
 
+    // Получение всех заявок из PostgreSQL
     [HttpGet]
-    public IActionResult GetAll() => Ok(_service.GetAll());
-
-    [HttpGet("{id}")]
-    public IActionResult GetById(int id)
+    public async Task<IActionResult> GetAll()
     {
-        var ticket = _service.GetById(id);
-        if (ticket == null) return NotFound(new { message = "Заявка не найдена" });
+        var tickets = await _service.GetAllAsync();
+
+        return Ok(tickets);
+    }
+
+    // Получение заявки по ID
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var ticket = await _service.GetByIdAsync(id);
+
+        if (ticket == null)
+        {
+            return NotFound(new
+            {
+                message = "Заявка не найдена"
+            });
+        }
+
         return Ok(ticket);
     }
 
+    // Создание заявки
     [HttpPost]
-    public IActionResult Create([FromBody] CreateTicketRequest request)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateTicketRequest request)
     {
-        if (!ModelState.IsValid) return BadRequest(ModelState);
+        var created = await _service.CreateAsync(
+            request.Title,
+            request.AtmId,
+            request.Description,
+            request.Type,
+            request.DueDate
+        );
 
-        // ВРЕМЕННО: Искусственная ошибка для проверки 500
-       // throw new InvalidOperationException($"CreateTicket failed; atmId={request.AtmId}"); 
-
-        var created = _service.Create(request.Title, request.AtmId, request.Description, request.Type);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
-    }
-
-    [HttpPatch("{id}/assignee")]
-    public IActionResult Assign(int id, [FromBody] PatchAssigneeRequest request)
-    {
-        var success = _service.Assign(id, request.AssigneeUserId);
-        if (!success) return NotFound(new { message = "Заявка не найдена" });
-
-        return Ok(_service.GetById(id));
-    }
-
-    [HttpPatch("{id}/status")]
-    public IActionResult ChangeStatus(int id, [FromBody] PatchStatusRequest request)
-    {
-        var (success, needAssignee) = _service.ChangeStatus(id, request.Status);
-
-        if (needAssignee) 
+        if (created == null)
         {
-            // 409 Conflict
-            return Conflict(new { message = "Нельзя взять в работу заявку без назначенного инженера" });
+            return BadRequest(new
+            {
+                message =
+                    "Не удалось создать заявку. Проверьте наличие банкомата, типа заявки и пользователя-диспетчера в базе данных."
+            });
         }
-        
-        if (!success) return NotFound(new { message = "Заявка не найдена или неверный статус" });
 
-        return Ok(_service.GetById(id));
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = created.Id },
+            created
+        );
+    }
+
+    // Назначение исполнителя
+    [HttpPatch("{id:int}/assignee")]
+    public async Task<IActionResult> Assign(
+        int id,
+        [FromBody] PatchAssigneeRequest request)
+    {
+        var success = await _service.AssignAsync(
+            id,
+            request.AssigneeUserId
+        );
+
+        if (!success)
+        {
+            return NotFound(new
+            {
+                message =
+                    "Заявка или исполнитель не найдены"
+            });
+        }
+
+        return Ok(await _service.GetByIdAsync(id));
+    }
+
+    // Изменение статуса
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> ChangeStatus(
+        int id,
+        [FromBody] PatchStatusRequest request)
+    {
+        var (code, ticket) =
+            await _service.ChangeStatusAsync(
+                id,
+                request.Status
+            );
+
+        return code switch
+        {
+            TicketService.ChangeStatusResultCode.Ok =>
+                Ok(ticket),
+
+            TicketService.ChangeStatusResultCode.NotFound =>
+                NotFound(new
+                {
+                    message = "Заявка не найдена"
+                }),
+
+            TicketService.ChangeStatusResultCode.InvalidStatus =>
+                BadRequest(new
+                {
+                    message = "Недопустимый статус заявки"
+                }),
+
+            TicketService.ChangeStatusResultCode.NeedAssignee =>
+                Conflict(new
+                {
+                    message =
+                        "Нельзя взять заявку в работу без исполнителя"
+                }),
+
+            _ => StatusCode(500)
+        };
     }
 }

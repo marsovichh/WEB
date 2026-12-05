@@ -1,76 +1,111 @@
+
 # API-контракт
 
-## Таблица методов
+## 1. Основные маршруты
 
-| Метод и путь | Тело | Успех | Возможная ошибка |
+| Метод | Endpoint | Назначение | Успешный ответ |
 |---|---|---|---|
-| GET /api/atms | — | 200, массив или [] | — |
-| GET /api/atms/{id} | — | 200, объект | 404 |
-| POST /api/atms | number, model, address, zoneId | 201, id, status: Active | 400 |
-| GET /api/service-requests | — | 200, массив или [] | — |
-| POST /api/service-requests | title, description, type, dueDate, atmId | 201, id, number, status: New | 400 |
-| PATCH /api/service-requests/{id}/assignee | assigneeUserId | 200 | 404 |
-| PATCH /api/service-requests/{id}/status | status | 200 | 404, 409 |
+| GET | /api/tickets | Получение всех заявок | 200 |
+| GET | /api/tickets/{id} | Получение заявки по ID | 200 |
+| POST | /api/tickets | Создание заявки | 201 |
+| PATCH | /api/tickets/{id}/assignee | Назначение исполнителя | 200 |
+| PATCH | /api/tickets/{id}/status | Изменение статуса | 200 |
 
-Клиент не присылает при создании id, number, status и исполнителя —
-их определяет сервер.
+## 2. Создание заявки
 
-## Примеры JSON
+POST /api/tickets
 
-POST /api/atms — запрос
-```json
-{
-  "number": "ATM-2026-001",
-  "model": "NCR SelfServ 82",
-  "address": "г. Москва, ул. Тверская, 12",
-  "zoneId": 3
-}
-```
-POST /api/atms — ответ 201
-```json
-{
-  "id": 12,
-  "number": "ATM-2026-001",
-  "model": "NCR SelfServ 82",
-  "address": "г. Москва, ул. Тверская, 12",
-  "status": "Active",
-  "zoneId": 3
-}
-```
-POST /api/service-requests — запрос
+### Запрос
+
 ```json
 {
   "title": "Плановое ТО",
-  "description": "Замена картриджей, чистка диспенсера",
+  "description": "Замена картриджей и чистка диспенсера",
   "type": "Scheduled",
-  "dueDate": "2026-10-05T09:00:00",
-  "atmId": 12
+  "dueDate": "2026-12-10T09:00:00+03:00",
+  "atmId": 1
 }
 ```
-POST /api/service-requests — ответ 201
+
+### Допустимые типы
+
+| Значение | Название |
+|---|---|
+| Scheduled | Плановое ТО |
+| Repair | Ремонт |
+| CashCollection | Инкассация |
+
+### Необязательный срок
+
+Поле dueDate может отсутствовать или иметь значение null.
+
+## 3. Получение заявки
+
+GET /api/tickets/{id}
+
+### Ответ
+
 ```json
 {
-  "id": 87,
-  "number": "SR-2026-087",
+  "id": 1,
+  "number": "SR-2026-001",
   "title": "Плановое ТО",
+  "description": "Замена картриджей",
   "status": "New",
   "type": "Scheduled",
-  "dueDate": "2026-10-05T09:00:00",
-  "atmId": 12,
-  "createdByUserId": 1,
-  "assigneeUserId": null
+  "dueDate": null,
+  "atmId": 1,
+  "assigneeUserId": null,
+  "createdAt": "2026-12-05T10:00:00Z"
 }
 ```
-PATCH /api/service-requests/87/assignee — запрос
+
+## 4. Изменение исполнителя
+
+PATCH /api/tickets/1/assignee
+
 ```json
-{ "assigneeUserId": 5 }
-```
-PATCH /api/service-requests/87/status — запрос
-```json
-{ "status": "InProgress" }
-```
-Ошибка 409
-```json
-{ "error": "Недопустимый переход статуса: Closed → InProgress" }
+{
+  "assigneeUserId": 2
+}
 ```
 
+## 5. Изменение статуса
+
+PATCH /api/tickets/1/status
+
+```json
+{
+  "status": "InProgress"
+}
+```
+
+Допустимые статусы:
+
+- New;
+- InProgress;
+- Closed;
+- Cancelled.
+
+Заявку нельзя перевести в InProgress без назначенного исполнителя.
+
+## 6. Коды ответов
+
+| Код | Описание |
+|---|---|
+| 200 | Запрос выполнен |
+| 201 | Заявка создана |
+| 400 | Ошибка валидации |
+| 404 | Заявка не найдена |
+| 409 | Нарушение бизнес-правил |
+| 500 | Внутренняя ошибка сервера |
+
+## 7. Соответствие базе данных
+
+В API тип заявки передаётся строковым кодом Type.
+
+В базе данных PostgreSQL он хранится через внешний ключ type_id, ссылающийся на request_types.id.
+
+Плановый срок выполнения передаётся через dueDate и соответствует столбцу due_date типа TIMESTAMPTZ.
+
+Таким образом, API-контракт согласован с C#-моделью и SQL-схемой.
