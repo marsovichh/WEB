@@ -1,111 +1,47 @@
+# API contract (current application)
 
-# API-контракт
+All business endpoints require `Authorization: Bearer <JWT>` unless marked public. Error responses use RFC 7807 ProblemDetails (`type`, `title`, `status`, `detail`, `instance`).
 
-## 1. Основные маршруты
+## Authentication
+- `POST /api/auth/login` — public; body `{ "login": "admin", "password": "..." }`; returns JWT and user profile.
 
-| Метод | Endpoint | Назначение | Успешный ответ |
-|---|---|---|---|
-| GET | /api/tickets | Получение всех заявок | 200 |
-| GET | /api/tickets/{id} | Получение заявки по ID | 200 |
-| POST | /api/tickets | Создание заявки | 201 |
-| PATCH | /api/tickets/{id}/assignee | Назначение исполнителя | 200 |
-| PATCH | /api/tickets/{id}/status | Изменение статуса | 200 |
+## Home / dashboard
+- `GET /api/home` (Admin) — aggregate counts for active ATMs, operational/attention/out-of-service equipment, active/completed requests and overdue maintenance.
 
-## 2. Создание заявки
+## Users (Admin)
+- `GET /api/users` — list users and engineer statistics.
+- `POST /api/users/engineers` — register engineer; body `{ "login", "fullName", "password" }`.
+- Existing edit/deactivate/restore endpoints retain request history; active work must be reassigned before engineer deactivation.
 
-POST /api/tickets
+## ATMs
+- `GET /api/atms?includeDeleted=false` — active ATM list; Admin can set `includeDeleted=true`.
+- `GET /api/atms/zones` — service zones.
+- `POST /api/atms` (Admin) — create ATM with address, zone, optional coordinates and maintenance interval.
+- `DELETE /api/atms/{id}` (Admin) — soft delete.
+- `PATCH /api/atms/{id}/restore` (Admin) — restore.
+- `PATCH /api/atms/{id}/status` (Engineer) — change technical state.
+- `PATCH /api/atms/{id}/location` (Admin) — set or correct geographic coordinates.
+- `PATCH /api/atms/{id}/details` (Admin) — edit number, model, address, coordinates and maintenance interval.
 
-### Запрос
+## Service requests
+- `GET /api/tickets` — Admin receives all requests; Engineer receives only assigned requests.
+- `GET /api/tickets/{id}` — Admin can read any request; Engineer only an assigned request.
+- `GET /api/tickets/fault-types?type=Repair|Scheduled` (Admin) — active work/fault catalog and standard duration.
+- `GET /api/tickets/estimate?faultTypeId={id}` (Admin) — creation time, norm and due date based on working calendar.
+- `POST /api/tickets` (Admin) — create request with `type` and `faultTypeId`; server copies catalog norm to historical `repair_minutes` and calculates `due_date`.
+- `PATCH /api/tickets/{id}/assignee` (Admin) — assign Engineer.
+- `PATCH /api/tickets/{id}/status` (assigned Engineer) — change status. Closing stores completion date and recalculates the ATM's next maintenance date.
 
-```json
-{
-  "title": "Плановое ТО",
-  "description": "Замена картриджей и чистка диспенсера",
-  "type": "Scheduled",
-  "dueDate": "2026-12-10T09:00:00+03:00",
-  "atmId": 1
-}
-```
+## Routes
+- `GET /api/routes/engineers` (Admin) — engineers and number of active assigned requests.
+- `GET /api/routes/optimize/{engineerId}` — Admin can calculate for any Engineer; Engineer only for own user ID.
+- `GET /api/routes/optimize-all` — system-wide service sequence.
 
-### Допустимые типы
+## EF Core laboratory endpoints (Admin)
+- `GET /api/lab10/atms` — EF Core LINQ projection of active ATMs.
+- `GET /api/lab10/request-statistics` — EF Core LINQ grouping of requests by status.
 
-| Значение | Название |
-|---|---|
-| Scheduled | Плановое ТО |
-| Repair | Ремонт |
-| CashCollection | Инкассация |
-
-### Необязательный срок
-
-Поле dueDate может отсутствовать или иметь значение null.
-
-## 3. Получение заявки
-
-GET /api/tickets/{id}
-
-### Ответ
-
-```json
-{
-  "id": 1,
-  "number": "SR-2026-001",
-  "title": "Плановое ТО",
-  "description": "Замена картриджей",
-  "status": "New",
-  "type": "Scheduled",
-  "dueDate": null,
-  "atmId": 1,
-  "assigneeUserId": null,
-  "createdAt": "2026-12-05T10:00:00Z"
-}
-```
-
-## 4. Изменение исполнителя
-
-PATCH /api/tickets/1/assignee
-
-```json
-{
-  "assigneeUserId": 2
-}
-```
-
-## 5. Изменение статуса
-
-PATCH /api/tickets/1/status
-
-```json
-{
-  "status": "InProgress"
-}
-```
-
-Допустимые статусы:
-
-- New;
-- InProgress;
-- Closed;
-- Cancelled.
-
-Заявку нельзя перевести в InProgress без назначенного исполнителя.
-
-## 6. Коды ответов
-
-| Код | Описание |
-|---|---|
-| 200 | Запрос выполнен |
-| 201 | Заявка создана |
-| 400 | Ошибка валидации |
-| 404 | Заявка не найдена |
-| 409 | Нарушение бизнес-правил |
-| 500 | Внутренняя ошибка сервера |
-
-## 7. Соответствие базе данных
-
-В API тип заявки передаётся строковым кодом Type.
-
-В базе данных PostgreSQL он хранится через внешний ключ type_id, ссылающийся на request_types.id.
-
-Плановый срок выполнения передаётся через dueDate и соответствует столбцу due_date типа TIMESTAMPTZ.
-
-Таким образом, API-контракт согласован с C#-моделью и SQL-схемой.
+## Health
+- `GET /health`
+- `GET /health/database`
+- `GET /info`

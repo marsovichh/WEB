@@ -1,4 +1,18 @@
-node_modules
+node_modules/
+**/node_modules/
 .env
+.env.local
+**/bin/
+**/obj/
+**/dist/
+**/.vite/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+# .NET local configuration and build output
+**/appsettings.Local.json
+**/appsettings.Development.json
+**/secrets.json
 **/bin/
 **/obj/

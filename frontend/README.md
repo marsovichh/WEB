@@ -1,5 +1,16 @@
-# Vue 3 + Vite
+# Frontend
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Vue 3 + Vue Router + Vite frontend for ATM Service.
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+## Run
+
+```bash
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. Vite proxies `/api`, `/health` and `/info` to `http://localhost:5000`.
+
+Set `VITE_USE_MOCK=false` in `.env.local` to use the real API. Login uses JWT stored in localStorage. Backend authorization remains authoritative; frontend route guards are only a navigation convenience.
+
+The map uses Leaflet loaded from unpkg CDN and OpenStreetMap tiles, so internet access is required for the map view.

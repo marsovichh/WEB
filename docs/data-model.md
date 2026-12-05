@@ -1,98 +1,29 @@
+# Логическая модель данных
 
-# Модель данных
+## Сущности и атрибуты
+- `users`: `id` (PK), `login` (UNIQUE), `full_name`, `role`, `password_hash`, `created_at`, `is_active`.
+- `service_zones`: `id` (PK), `name`, `city`; уникальность пары `(city,name)`.
+- `atms`: `id` (PK), `number` (UNIQUE), `model`, `address`, `zone_id` (FK), `latitude`, `longitude`, `status`, `deleted_at`, `out_of_service_since`, `last_maintenance_date`, `next_maintenance_date`, `maintenance_interval_days`.
+- `request_types`: `id` (PK), `code` (UNIQUE), `name`.
+- `fault_types`: `id` (PK), `code` (UNIQUE), `name` (UNIQUE), `request_type_id` (FK), `standard_repair_minutes`, `is_active`, `created_at`.
+- `service_requests`: `id` (PK), `number` (UNIQUE), `title`, `description`, `status`, `atm_id` (FK), `created_by_user_id` (FK), `assignee_user_id` (FK), `assigned_at`, `created_at`, `completed_at`, `completed_by_user_id` (FK), `type_id` (FK), `fault_type_id` (FK), `repair_minutes` (снимок норматива), `due_date`.
 
-## 1. Основные сущности
+## Связи
+- `service_zones` 1:N `atms`.
+- `atms` 1:N `service_requests`.
+- `users` 1:N `service_requests` по ролям автора, назначенного исполнителя и фактического исполнителя.
+- `request_types` 1:N `fault_types`.
+- `fault_types` 1:N `service_requests`.
 
-### ServiceRequest — заявка на обслуживание
+## Нормализация
+Справочник `fault_types` устраняет повторное хранение наименования неисправности и её нормативного времени в каждой заявке. `service_requests.fault_type_id` ссылается на справочник. `repair_minutes` намеренно остаётся историческим снимком значения на момент создания заявки: он фиксирует норматив, по которому был рассчитан `due_date`, и не должен автоматически изменяться при последующем редактировании справочника.
 
-| Поле | Тип данных | Ключ | Описание |
-|---|---|---|---|
-| id | INT | PK | Идентификатор заявки |
-| number | VARCHAR(50) | UNIQUE | Номер заявки |
-| title | VARCHAR(80) | | Тема заявки |
-| description | TEXT | | Описание |
-| status | VARCHAR(20) | | Статус |
-| type_id | SMALLINT | FK | Тип заявки |
-| due_date | TIMESTAMPTZ | | Плановый срок |
-| atm_id | INT | FK | Банкомат |
-| created_by_user_id | INT | FK | Создатель |
-| assignee_user_id | INT | FK | Исполнитель |
-| created_at | TIMESTAMP | | Дата создания |
+`atms.maintenance_interval_days` — индивидуальный параметр оборудования. `next_maintenance_date` сохраняется как плановая дата для индексируемой выборки просроченного ТО и обновляется серверной бизнес-операцией при завершении обслуживания.
 
-### RequestType — справочник типов заявок
+## Нормальные формы
+- **1НФ:** поля содержат атомарные значения; списки заявок и неисправностей не хранятся в одной ячейке.
+- **2НФ:** таблицы используют простые суррогатные первичные ключи; неключевые поля зависят от полного ключа.
+- **3НФ:** атрибуты справочника неисправностей вынесены в `fault_types`; заявка хранит только ссылку и исторический снимок нормативного времени. Участок хранится отдельно от банкомата. Для `service_zones` применяется уникальность `(city,name)`.
 
-| Поле | Тип данных | Ключ | Описание |
-|---|---|---|---|
-| id | SMALLINT | PK | Идентификатор типа |
-| code | VARCHAR(30) | UNIQUE | Системный код |
-| name | VARCHAR(100) | | Название |
-
-Справочник содержит:
-
-1. Scheduled — Плановое ТО.
-2. Repair — Ремонт.
-3. CashCollection — Инкассация.
-
-### Atm — банкомат
-
-| Поле | Тип данных | Ключ |
-|---|---|---|
-| id | INT | PK |
-| number | VARCHAR(50) | UNIQUE |
-| model | VARCHAR(100) | |
-| address | TEXT | |
-| zone_id | INT | FK |
-
-### ServiceZone — участок обслуживания
-
-| Поле | Тип данных | Ключ |
-|---|---|---|
-| id | INT | PK |
-| name | VARCHAR(100) | |
-| city | VARCHAR(100) | |
-
-### User — пользователь
-
-| Поле | Тип данных | Ключ |
-|---|---|---|
-| id | INT | PK |
-| login | VARCHAR(50) | UNIQUE |
-| full_name | VARCHAR(100) | |
-| role | VARCHAR(20) | |
-
-## 2. Связи сущностей
-
-- ServiceZone 1:N Atm.
-- Atm 1:N ServiceRequest.
-- RequestType 1:N ServiceRequest.
-- User 1:N ServiceRequest (создатель).
-- User 1:N ServiceRequest (исполнитель).
-
-## 3. Соответствие C# и SQL
-
-| C# | API JSON | PostgreSQL |
-|---|---|---|
-| Id | id | id |
-| Number | number | number |
-| Title | title | title |
-| Description | description | description |
-| Status | status | status |
-| Type | type | type_id → request_types.code |
-| DueDate | dueDate | due_date |
-| AtmId | atmId | atm_id |
-| AssigneeUserId | assigneeUserId | assignee_user_id |
-| CreatedAt | createdAt | created_at |
-
-## 4. Особенности хранения данных
-
-Тип заявки хранится в отдельном справочнике RequestType. В основной таблице ServiceRequest используется внешний ключ type_id.
-
-Плановый срок выполнения хранится в поле due_date типа TIMESTAMPTZ. Поле допускает NULL, поскольку срок может быть не установлен.
-
-Справочные данные вынесены в отдельные таблицы, что уменьшает дублирование и обеспечивает ссылочную целостность.
-
-## 5. Итог
-
-Структура базы данных предусматривает хранение заявок на обслуживание, типов заявок, пользователей, банкоматов и участков обслуживания.
-
-Связи между сущностями реализованы посредством первичных и внешних ключей. Поля type_id и due_date обеспечивают согласование SQL-схемы с моделью приложения и API-контрактом.
+## Исторические и вычисляемые данные
+`repair_minutes` — осознанный исторический снимок, а не актуальный справочный норматив. `next_maintenance_date` — поддерживаемое плановое значение, используемое для оперативного поиска; источник расчёта — дата последнего ТО и индивидуальный интервал.

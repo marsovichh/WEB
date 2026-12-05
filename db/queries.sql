@@ -86,3 +86,21 @@ SELECT
 FROM service_requests
 WHERE due_date IS NOT NULL
 ORDER BY due_date;
+
+
+-- =====================================================
+-- 8.7. Проверка ограничений CHECK (валидация доменных значений)
+-- =====================================================
+-- Запрос возвращает строки, нарушающие допустимые значения.
+-- При корректно работающих CHECK-ограничениях результат пустой.
+SELECT 'users.role' AS checked_column, id::text AS row_id, role AS invalid_value
+FROM users WHERE role NOT IN ('Admin','Engineer')
+UNION ALL
+SELECT 'service_requests.status', id::text, status
+FROM service_requests WHERE status NOT IN ('New','InProgress','Closed','Cancelled')
+UNION ALL
+SELECT 'atms.status', id::text, status
+FROM atms WHERE status NOT IN ('Operational','NeedsMaintenance','UnderRepair','OutOfService')
+UNION ALL
+SELECT 'service_requests.type_id', id::text, type_id::text
+FROM service_requests WHERE type_id NOT IN (1,2);

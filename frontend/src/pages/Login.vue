@@ -1,92 +1,24 @@
 <script setup>
 import { ref } from 'vue'
-
-const login = ref({ username: '', password: '' })
-
-function onLogin() {
-  console.log('Вход (заглушка):', login.value)
+import { useRouter, useRoute } from 'vue-router'
+import { apiFetch, readApiResponse } from '../services/api.js'
+const router = useRouter(); const route = useRoute()
+const form = ref({ login: '', password: '' }); const loading = ref(false); const error = ref('')
+async function submit() {
+  error.value = ''; loading.value = true
+  try {
+    const result = await readApiResponse(await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(form.value) }))
+    localStorage.setItem('authToken', result.token); localStorage.setItem('authUser', JSON.stringify(result.user))
+    await router.replace(route.query.redirect || (result.user.role === 'Admin' ? '/atms' : '/'))
+  } catch (e) { error.value = e.message || 'Не удалось выполнить вход' }
+  finally { loading.value = false }
 }
 </script>
-
 <template>
-  <main class="page">
-    <h2>Вход в систему</h2>
-
-    <form class="card" @submit.prevent="onLogin">
-      <div class="field">
-        <label for="username">Логин <span class="req">*</span></label>
-        <input
-          id="username"
-          v-model="login.username"
-          name="username"
-          type="text"
-          autofocus
-          required
-        />
-      </div>
-
-      <div class="field">
-        <label for="password">Пароль <span class="req">*</span></label>
-        <input
-          id="password"
-          v-model="login.password"
-          name="password"
-          type="password"
-          required
-        />
-      </div>
-
-      <div class="actions">
-        <button type="submit">Войти</button>
-      </div>
-
-      <p class="hint"><em>Заглушка. Настоящая проверка появится в ЛР5.</em></p>
-    </form>
-  </main>
+  <main class="page login-page"><section class="login-card"><div class="login-icon">🏧</div><h1>Вход в систему</h1><p class="muted">Управление техническим обслуживанием банкоматной сети</p>
+    <form @submit.prevent="submit"><label>Логин<input v-model.trim="form.login" autocomplete="username" required autofocus /></label><label>Пароль<input v-model="form.password" type="password" autocomplete="current-password" required /></label><p v-if="error" class="error">{{ error }}</p><button class="primary full" :disabled="loading">{{ loading ? 'Выполняется вход…' : 'Войти' }}</button></form>
+  </section></main>
 </template>
-
 <style scoped>
-h2 {
-  font-size: 1.15rem;
-  letter-spacing: -0.01em;
-  margin: 0 0 0.9rem;
-}
-
-.card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  max-width: 420px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.field label {
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.req {
-  color: #dc2626;
-}
-
-.hint {
-  color: var(--color-muted);
-  font-size: 0.82rem;
-  margin: 0;
-}
-
-.actions {
-  display: flex;
-  gap: 0.6rem;
-}
+.login-page{min-height:70vh;display:grid;place-items:center}.login-card{width:min(100%,430px);background:white;padding:2rem;border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}.login-icon{text-align:center;font-size:2.5rem}.login-card h1{text-align:center;margin:.5rem 0}.muted{text-align:center;color:var(--muted);margin:0 0 1.5rem}.login-card form{display:grid;gap:1rem}.login-card label{display:grid;gap:.4rem;font-weight:600}.error{color:#b91c1c;margin:0}.full{width:100%}
 </style>

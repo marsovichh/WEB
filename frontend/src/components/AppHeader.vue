@@ -1,90 +1,39 @@
 <script setup>
-// только разметка + router-link
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { getCurrentUser, logout } from '../services/api.js'
+
+const route = useRoute()
+const user = ref(getCurrentUser())
+watch(() => route.fullPath, () => { user.value = getCurrentUser() }, { immediate: true })
+const isAdmin = computed(() => user.value?.role === 'Admin')
+const isEngineer = computed(() => user.value?.role === 'Engineer')
 </script>
 
 <template>
   <header class="app-header">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">🏧</span>
-      <div class="brand-text">
-        <strong>Управление банкоматной сетью</strong>
-        <small>обслуживание · инкассация · аналитика</small>
-      </div>
-    </div>
-
-    <nav class="nav">
-      <RouterLink to="/" class="nav-link">Список</RouterLink>
-      <RouterLink to="/new" class="nav-link">Создать</RouterLink>
-      <RouterLink to="/login" class="nav-link">Вход</RouterLink>
+    <RouterLink to="/" class="brand">
+      <span class="brand-mark">🏧</span>
+      <span><strong>ATM Service</strong><small>Управление банкоматной сетью</small></span>
+    </RouterLink>
+    <nav v-if="user" class="nav">
+      <RouterLink to="/">Главная</RouterLink>
+      <RouterLink to="/requests">Заявки и маршруты</RouterLink>
+      <RouterLink v-if="isAdmin" to="/engineers">Инженеры</RouterLink>
+      <RouterLink v-if="isEngineer" to="/profile">Мой профиль</RouterLink>
     </nav>
+    <div v-if="user" class="user-menu">
+      <RouterLink v-if="isEngineer" class="profile-shortcut" to="/profile">{{ user.fullName }} · Инженер</RouterLink>
+      <span v-else>{{ user.fullName }} · Администратор</span>
+      <button class="secondary small" @click="logout">Выйти</button>
+    </div>
   </header>
 </template>
 
 <style scoped>
-.app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.9rem 1.1rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  margin-bottom: 1.25rem;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.brand-mark {
-  font-size: 1.6rem;
-  line-height: 1;
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.brand-text strong {
-  font-size: 1.05rem;
-  letter-spacing: -0.01em;
-}
-
-.brand-text small {
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-
-.nav {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
-
-.nav-link {
-  color: var(--color-text);
-  padding: 0.45rem 0.85rem;
-  border-radius: 8px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.nav-link:hover {
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  text-decoration: none;
-}
-
-.nav-link.router-link-active {
-  background: var(--color-primary);
-  color: #fff;
-}
+.app-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 1.2rem;background:white;border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);margin-bottom:1.25rem}
+.brand{display:flex;align-items:center;gap:.7rem;color:var(--text);text-decoration:none}.brand-mark{font-size:1.7rem}.brand strong,.brand small{display:block}.brand small{font-size:.75rem;color:var(--muted)}
+.nav{display:flex;gap:.3rem;flex-wrap:wrap}.nav a{padding:.5rem .7rem;border-radius:8px;color:var(--text);text-decoration:none;font-weight:600}.nav a.router-link-active{background:#eaf1ff;color:#1d4ed8}
+.user-menu{display:flex;align-items:center;gap:.7rem;font-size:.85rem;color:var(--muted)}.profile-shortcut{color:var(--muted);text-decoration:none}.profile-shortcut:hover{color:#1d4ed8}
+@media(max-width:760px){.app-header{align-items:flex-start}.nav{width:100%}.user-menu{width:100%;justify-content:space-between}}
 </style>

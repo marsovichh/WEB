@@ -1,0 +1,11 @@
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=course_atm;Username=postgres;Password=CHANGE_ME"
+  },
+  "Jwt": {
+    "Key": "REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_BYTES"
+  },
+  "BootstrapAdmin": {
+    "Password": "REPLACE_WITH_ADMIN_PASSWORD"
+  }
+}

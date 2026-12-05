@@ -1,101 +1,21 @@
-
--- =====================================================
--- НАЧАЛЬНЫЕ ДАННЫЕ
--- =====================================================
-
--- 1. Участки обслуживания
-
-INSERT INTO service_zones (name, city)
-VALUES
-    ('Центральный', 'Москва'),
-    ('Северный', 'Санкт-Петербург')
+-- Справочные данные для города Казани. Скрипт можно выполнять повторно.
+INSERT INTO service_zones(name,city) VALUES ('Общий участок Казани','Казань')
 ON CONFLICT DO NOTHING;
 
--- 2. Пользователи
+INSERT INTO request_types(id,code,name) VALUES
+ (1,'Scheduled','Плановое техническое обслуживание'),
+ (2,'Repair','Ремонт')
+ON CONFLICT (id) DO UPDATE SET code=EXCLUDED.code,name=EXCLUDED.name;
 
-INSERT INTO users (login, full_name, role)
-VALUES
-    ('dispatcher1', 'Иванов И.И.', 'Dispatcher'),
-    ('engineer1', 'Петров П.П.', 'Engineer'),
-    ('engineer2', 'Сидоров С.С.', 'Engineer')
-ON CONFLICT (login) DO NOTHING;
-
--- 3. Типы заявок
-
-INSERT INTO request_types (id, code, name)
-VALUES
-    (1, 'Scheduled', 'Плановое ТО'),
-    (2, 'Repair', 'Ремонт'),
-    (3, 'CashCollection', 'Инкассация')
-ON CONFLICT (id) DO UPDATE
-SET
-    code = EXCLUDED.code,
-    name = EXCLUDED.name;
-
--- 4. Банкоматы
-
-INSERT INTO atms (number, model, address, zone_id)
-VALUES
-    ('ATM-001', 'NCR SelfServ', 'ул. Тверская, 1', 1),
-    ('ATM-002', 'Diebold Nixdorf', 'Невский пр., 10', 2)
-ON CONFLICT (number) DO NOTHING;
-
--- 5. Заявки
-
-INSERT INTO service_requests (
-    number,
-    title,
-    description,
-    status,
-    type_id,
-    due_date,
-    atm_id,
-    created_by_user_id,
-    assignee_user_id
-)
-VALUES
-(
-    'SR-2026-001',
-    'Плановое ТО',
-    'Замена картриджей',
-    'Closed',
-    1,
-    '2026-12-10 12:00:00+03',
-    1,
-    1,
-    2
-),
-(
-    'SR-2026-002',
-    'Ремонт диспенсера',
-    'Устранение замятия карты',
-    'InProgress',
-    2,
-    '2026-12-12 15:00:00+03',
-    1,
-    1,
-    3
-),
-(
-    'SR-2026-003',
-    'Инкассация',
-    'Пополнение наличных',
-    'New',
-    3,
-    '2026-12-15 10:00:00+03',
-    2,
-    1,
-    NULL
-),
-(
-    'SR-2026-004',
-    'Ремонт экрана',
-    'Замена поврежденного сенсорного экрана',
-    'Cancelled',
-    2,
-    NULL,
-    2,
-    1,
-    NULL
-)
-ON CONFLICT (number) DO NOTHING;
+INSERT INTO fault_types(code,name,request_type_id,standard_repair_minutes) VALUES
+ ('SOFTWARE_FAILURE','Сбой программного обеспечения',2,30),
+ ('PROCESSING_CONNECTION','Проблема связи с процессинговым центром',2,40),
+ ('DISPLAY_KEYBOARD','Неисправность дисплея или клавиатуры',2,45),
+ ('CARD_READER','Неисправность картридера',2,60),
+ ('POWER_FAILURE','Сбой электропитания',2,60),
+ ('CASH_DISPENSER','Неисправность диспенсера',2,120),
+ ('CASH_JAM','Замятие банкнот',2,45),
+ ('SCHEDULED_MAINTENANCE','Плановое техническое обслуживание',1,90)
+ON CONFLICT (code) DO UPDATE SET
+ name=EXCLUDED.name,request_type_id=EXCLUDED.request_type_id,
+ standard_repair_minutes=EXCLUDED.standard_repair_minutes,is_active=TRUE;
