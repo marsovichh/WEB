@@ -52,7 +52,8 @@ public class TicketService : ITicketService
             ORDER BY rt.id, ft.name
             """;
         await using var command = new NpgsqlCommand(sql, connection);
-        command.Parameters.Add("requestType", NpgsqlDbType.Text).Value = (object?)requestType ?? DBNull.Value;
+        command.Parameters.Add("requestType", NpgsqlDbType.Text).Value =
+             (object?)requestType ?? DBNull.Value;
         await using var reader = await command.ExecuteReaderAsync();
         var result = new List<object>();
         while (await reader.ReadAsync())

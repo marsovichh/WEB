@@ -363,7 +363,7 @@ onBeforeUnmount(() => {
           <tbody>
             <tr v-for="ticket in visibleItems" :key="ticket.id">
               <td><b>{{ ticket.number }}</b></td><td>#{{ ticket.atmId }}</td><td>{{ ticket.atmAddress }}</td>
-              <td>{{ ticket.title }}<small v-if="ticket.faultType" class="muted block">{{ ticket.faultType }}</small></td>
+              <td>{{ ticket.title }}<small v-if="ticket.faultType" class="muted block">{{ ticket.faultType }}</small><small v-if="ticket.description" class="muted block">{{ ticket.description }}</small></td>
               <td>{{ ticket.repairMinutes ?? '—' }}</td><td>{{ types[ticket.type] || ticket.type }}</td><td>{{ statuses[ticket.status] || ticket.status }}</td>
               <td>{{ formatDateTime(ticket.createdAt) }}</td><td>{{ formatDateTime(ticket.dueDate) }}</td>
               <td>
