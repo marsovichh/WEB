@@ -1,18 +1,31 @@
+# Node / Vite
 node_modules/
 **/node_modules/
-.env
-.env.local
-**/bin/
-**/obj/
+dist/
 **/dist/
 **/.vite/
-*.user
-*.suo
-.DS_Store
-Thumbs.db
-# .NET local configuration and build output
+
+# Local environment and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
 **/appsettings.Local.json
 **/appsettings.Development.json
 **/secrets.json
+
+# .NET build artifacts
 **/bin/
 **/obj/
+*.user
+*.suo
+
+# Database backups / local artifacts
+*.dump
+*.backup
+*.bak
+*.log
+.DS_Store
+Thumbs.db

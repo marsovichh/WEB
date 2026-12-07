@@ -1,4 +1,5 @@
-const API_ROOT = '/api'
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
+const API_ROOT = `${API_BASE_URL}/api`
 export async function apiFetch(path, options = {}) {
   const token = localStorage.getItem('authToken')
   const headers = { ...(options.headers || {}) }
