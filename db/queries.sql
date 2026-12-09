@@ -29,3 +29,10 @@ FROM service_requests sr
 LEFT JOIN users u ON u.id = sr.assignee_user_id
 JOIN atms a ON a.id = sr.atm_id
 WHERE sr.id = 17;
+
+-- Демонстрация отказа CHECK-ограничения.
+-- Раскомментируйте и выполните запрос ниже: он должен завершиться ошибкой,
+-- так как статус 'Done' запрещён ограничением CHECK на колонке status.
+-- (Для отчёта по ЛР достаточно приложить текст ошибки.)
+-- INSERT INTO service_requests (number, title, status, atm_id, created_at)
+-- VALUES ('TEST-CHECK-26', 'Проверка CHECK', 'Done', 1, NOW());
