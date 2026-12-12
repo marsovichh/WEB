@@ -1,6 +1,6 @@
 -- =====================================================
--- ATM SERVICE MANAGEMENT: PostgreSQL schema
--- Safe to execute repeatedly against an existing project DB.
+-- ATM SERVICE MANAGEMENT: схема PostgreSQL
+-- Безопасно выполнять повторно на существующей БД проекта.
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS service_zones (
@@ -23,7 +23,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
 
--- Remove the old role CHECK before converting legacy Dispatcher rows.
+-- Удаляем старое CHECK-ограничение роли перед преобразованием устаревших строк Dispatcher.
 DO $$ DECLARE c RECORD; BEGIN
     FOR c IN SELECT conname FROM pg_constraint WHERE conrelid='users'::regclass AND contype='c'
     LOOP EXECUTE format('ALTER TABLE users DROP CONSTRAINT %I', c.conname); END LOOP;
@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS service_requests (
     number VARCHAR(50) UNIQUE NOT NULL,
     title VARCHAR(80) NOT NULL CHECK (char_length(title) >= 5),
     description TEXT NOT NULL,
+    -- ВНИМАНИЕ: При изменении списка статусов обязательно обновите queries.sql (ЛР9, ЛР12)
     status VARCHAR(20) NOT NULL CHECK (status IN ('New','InProgress','Closed','Cancelled')),
     atm_id INT NOT NULL REFERENCES atms(id),
     created_by_user_id INT NOT NULL REFERENCES users(id),
@@ -123,7 +124,7 @@ INSERT INTO fault_types(code,name,request_type_id,standard_repair_minutes) VALUE
  ('SCHEDULED_MAINTENANCE','Плановое техническое обслуживание',1,90)
 ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name,request_type_id=EXCLUDED.request_type_id,standard_repair_minutes=EXCLUDED.standard_repair_minutes,is_active=TRUE;
 
--- Legacy collection requests are reclassified as repair to preserve records.
+-- Устаревшие заявки на инкассацию переклассифицируются в ремонт для сохранения записей.
 UPDATE service_requests SET type_id=2 WHERE type_id=3;
 UPDATE service_requests SET type_id=1 WHERE type_id IS NULL;
 ALTER TABLE service_requests ALTER COLUMN type_id SET NOT NULL;
@@ -142,7 +143,7 @@ ALTER TABLE service_requests ALTER COLUMN fault_type_id SET NOT NULL;
 ALTER TABLE service_requests DROP COLUMN IF EXISTS fault_type;
 
 
--- Prevent duplicate service-area dictionary entries without silently merging referenced rows.
+-- Предотвращаем дублирование записей справочника зон обслуживания без молчаливого слияния связанных строк.
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM service_zones GROUP BY city,name HAVING COUNT(*) > 1) THEN
         RAISE NOTICE 'Duplicate service_zones(city,name) exist; unique index skipped for manual review.';
@@ -151,9 +152,9 @@ DO $$ BEGIN
     END IF;
 END $$;
 
--- users.login UNIQUE already creates its index; avoid a redundant duplicate.
+-- users.login UNIQUE уже создаёт свой индекс; избегаем лишнего дубликата.
 DROP INDEX IF EXISTS users_login_idx;
--- Composite index starts with assignee_user_id and replaces the old single-column index.
+-- Составной индекс начинается с assignee_user_id и заменяет старый односоставный индекс.
 DROP INDEX IF EXISTS requests_assignee_idx;
 CREATE INDEX IF NOT EXISTS requests_status_idx ON service_requests(status);
 CREATE INDEX IF NOT EXISTS requests_atm_id_idx ON service_requests(atm_id);
@@ -169,5 +170,5 @@ CREATE INDEX IF NOT EXISTS atms_location_idx ON atms(latitude,longitude);
 CREATE INDEX IF NOT EXISTS atms_next_maintenance_idx ON atms(next_maintenance_date) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS atms_deleted_idx ON atms(deleted_at);
 
--- Set the sequence correctly if legacy rows were inserted with explicit IDs.
+-- Корректно выставляем последовательность, если устаревшие строки вставлялись с явными ID.
 SELECT setval(pg_get_serial_sequence('service_requests','id'), GREATEST(COALESCE((SELECT MAX(id) FROM service_requests),1),1), EXISTS(SELECT 1 FROM service_requests));

@@ -5,7 +5,7 @@
 -- 1. Фильтр + сортировка
 SELECT id, number, title, status, created_at
 FROM service_requests
-WHERE status = 'Open'
+WHERE status = 'New'
 ORDER BY created_at DESC;
 
 -- 2. JOIN (Заявки и назначенные на них инженеры)
@@ -66,11 +66,11 @@ WHERE sr.id = 17;
 
 -- =========================================================
 -- Диагностический запрос (ЛР8.7)
--- Проверяет наличие заявок с запрещённым статусом. 
+-- Проверяет наличие заявок с запрещённым статусом.
 -- На здоровой схеме запрос должен вернуть 0 строк (пустой результат).
 -- =========================================================
 
-SELECT id, number, status 
-FROM service_requests 
-WHERE status NOT IN ('Open', 'In Progress', 'Resolved', 'Closed'); 
--- *Примечание: замените список разрешенных статусов на те, что указаны в вашем CHECK-ограничении в миграциях.*
+SELECT id, number, status
+FROM service_requests
+WHERE status NOT IN ('New', 'InProgress', 'Closed', 'Cancelled');
+-- *Примечание: список разрешенных статусов соответствует CHECK-ограничению в schema.sql.*
